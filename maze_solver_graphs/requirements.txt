@@ -1,0 +1,4 @@
+# Only needed for --png / --gif. The solver itself uses the standard library.
+matplotlib
+numpy
+pillow

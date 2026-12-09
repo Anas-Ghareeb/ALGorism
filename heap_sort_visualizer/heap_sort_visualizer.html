@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heap Sort Visualizer</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#ffffff; --text:#1c2230; --muted:#667085; --line:#c9cfdb;
+    --node:#dbe7ff; --node-b:#4a78d6; --cmp:#ffd966; --swap:#ff8a7a; --done:#8fd6a5; --root:#b9a6f5;
+    --accent:#3b5bdb;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#12141a; --card:#1b1f2a; --text:#e8ebf2; --muted:#9aa3b5; --line:#3a4153;
+      --node:#26365e; --node-b:#6f93ec; --cmp:#a8851a; --swap:#b5473a; --done:#2d7a48; --root:#5a47a8;
+      --accent:#7c96f5;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,Segoe UI,Roboto,sans-serif;padding:16px}
+  .wrap{max-width:980px;margin:0 auto;display:grid;gap:14px}
+  h1{font-size:1.35rem;margin:0}
+  p.sub{margin:2px 0 0;color:var(--muted);font-size:.9rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  input[type=text]{flex:1 1 240px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+  input[type=range]{width:120px}
+  button{padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);cursor:pointer;font-weight:600}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button:disabled{opacity:.45;cursor:default}
+  label{font-size:.85rem;color:var(--muted)}
+  svg{width:100%;height:auto;display:block}
+  .edge{stroke:var(--line);stroke-width:2}
+  .n circle{fill:var(--node);stroke:var(--node-b);stroke-width:2;transition:fill .15s}
+  .n text{fill:var(--text);font-weight:700;font-size:16px;text-anchor:middle;dominant-baseline:central}
+  .n .idx{font-size:11px;fill:var(--muted);font-weight:500}
+  .n.cmp circle{fill:var(--cmp)} .n.swap circle{fill:var(--swap)} .n.done circle{fill:var(--done)} .n.root circle{fill:var(--root)}
+  .arr{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+  .cell{width:42px;text-align:center;border:2px solid var(--node-b);border-radius:8px;background:var(--node);padding:4px 0;transition:background .15s}
+  .cell small{display:block;color:var(--muted);font-size:.7rem}
+  .cell b{font-size:1rem}
+  .cell.cmp{background:var(--cmp)} .cell.swap{background:var(--swap)} .cell.done{background:var(--done)} .cell.root{background:var(--root)}
+  .stats{display:flex;gap:18px;flex-wrap:wrap;font-size:.9rem}
+  .stats span b{font-variant-numeric:tabular-nums}
+  #msg{min-height:2.6em;font-weight:600}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+  pre{margin:0;font-size:.82rem;line-height:1.45;overflow:auto}
+  pre .hl{background:var(--cmp);color:#000;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>Heap Sort Visualizer</h1>
+    <p class="sub">Max-heap shown as a tree and as an array (0-indexed: left = 2i+1, right = 2i+2, parent = ⌊(i−1)/2⌋)</p>
+  </div>
+
+  <div class="card controls">
+    <input id="input" type="text" value="8, 3, 7, 1, 9, 4, 6, 2, 5" aria-label="Numbers separated by commas">
+    <button id="load">Load</button>
+    <button id="random">Random</button>
+    <label>Size <input id="size" type="range" min="4" max="31" value="12"></label>
+  </div>
+
+  <div class="card controls">
+    <button id="first" title="Reset">⏮</button>
+    <button id="prev" title="Step back">◀</button>
+    <button id="play" class="primary">▶ Play</button>
+    <button id="next" title="Step forward">▶</button>
+    <button id="last" title="Jump to end">⏭</button>
+    <label>Speed <input id="speed" type="range" min="1" max="10" value="5"></label>
+    <span id="pos" style="margin-left:auto;color:var(--muted);font-size:.85rem"></span>
+  </div>
+
+  <div class="card">
+    <div id="msg"></div>
+    <svg id="tree" viewBox="0 0 900 360" role="img" aria-label="Heap as a binary tree"></svg>
+    <div id="array" class="arr"></div>
+  </div>
+
+  <div class="card" style="display:grid;gap:10px">
+    <div class="stats">
+      <span>Comparisons: <b id="cmpN">0</b></span>
+      <span>Swaps: <b id="swpN">0</b></span>
+      <span>Heap size: <b id="hs">0</b></span>
+      <span>Phase: <b id="phase">-</b></span>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--cmp)"></i>comparing</span>
+      <span><i style="background:var(--swap)"></i>swapping</span>
+      <span><i style="background:var(--root)"></i>current root i</span>
+      <span><i style="background:var(--done)"></i>sorted region</span>
+    </div>
+  </div>
+
+  <div class="card"><pre id="code"></pre></div>
+</div>
+
+<script>
+// BEGIN-LOGIC ---------------------------------------------------------------
+// Runs heap sort once and records every step ("frames") so the UI can play,
+// pause and go backwards.  Pure function: no DOM access.
+function buildFrames(input) {
+  const a = input.slice(), n = a.length, frames = [];
+  let cmp = 0, swp = 0;
+  const snap = (o) => frames.push(Object.assign(
+    { arr: a.slice(), heap: o.heap, cmp, swp, hl: [], swap: [], root: -1, phase: "", line: -1, msg: "" }, o));
+
+  function maxHeapify(i, size, phase) {
+    for (;;) {
+      const l = 2 * i + 1, r = 2 * i + 2;
+      let largest = i;
+      snap({ heap: size, root: i, phase, line: 1, msg: `MAX-HEAPIFY(i=${i}): left=${l < size ? l : "none"}, right=${r < size ? r : "none"}` });
+      if (l < size) {
+        cmp++;
+        const win = a[l] > a[largest];
+        snap({ heap: size, root: i, hl: [l, i], phase, line: 2, msg: `Compare A[${l}]=${a[l]} with A[${i}]=${a[i]}: ${win ? "left is larger" : "parent is larger"}` });
+        if (win) largest = l;
+      }
+      if (r < size) {
+        cmp++;
+        const win = a[r] > a[largest];
+        snap({ heap: size, root: i, hl: [r, largest], phase, line: 3, msg: `Compare A[${r}]=${a[r]} with A[${largest}]=${a[largest]}: ${win ? "right is larger" : "no change"}` });
+        if (win) largest = r;
+      }
+      if (largest === i) {
+        snap({ heap: size, root: i, phase, line: 4, msg: `A[${i}]=${a[i]} already satisfies the max-heap property. Stop.` });
+        return;
+      }
+      [a[i], a[largest]] = [a[largest], a[i]];
+      swp++;
+      snap({ heap: size, root: i, swap: [i, largest], phase, line: 5, msg: `Swap A[${i}] and A[${largest}], then continue down from ${largest}` });
+      i = largest;
+    }
+  }
+
+  snap({ heap: n, phase: "Start", line: 0, msg: "Initial array. Step 1: BUILD-MAX-HEAP, Step 2: repeat EXTRACT-MAX." });
+  for (let i = Math.floor(n / 2) - 1; i >= 0; i--) maxHeapify(i, n, "Build heap");
+  snap({ heap: n, phase: "Build heap", line: 0, msg: "Max-heap built: the largest value is at the root." });
+  for (let end = n - 1; end > 0; end--) {
+    [a[0], a[end]] = [a[end], a[0]];
+    swp++;
+    snap({ heap: end, swap: [0, end], phase: "Sort", line: 6, msg: `Move max ${a[end]} to position ${end} (now sorted). Heap shrinks to ${end}.` });
+    maxHeapify(0, end, "Sort");
+  }
+  snap({ heap: 0, phase: "Done", line: 7, msg: `Sorted! ${cmp} comparisons, ${swp} swaps (n=${n}, n·log₂n ≈ ${(n * Math.log2(Math.max(n, 2))).toFixed(0)}).` });
+  return frames;
+}
+
+function parseNumbers(text) {
+  const nums = text.split(/[\s,;]+/).filter(Boolean).map(Number);
+  if (!nums.length || nums.some(x => !Number.isFinite(x))) throw new Error("Enter numbers separated by commas.");
+  if (nums.length > 31) throw new Error("Maximum 31 numbers (5 tree levels) to keep the tree readable.");
+  return nums;
+}
+// END-LOGIC -----------------------------------------------------------------
+
+const CODE = [
+ "HEAPSORT(A):",
+ "  MAX-HEAPIFY(A, i, size):  l = 2i+1,  r = 2i+2",
+ "    if l < size and A[l] > A[i]:  largest = l",
+ "    if r < size and A[r] > A[largest]:  largest = r",
+ "    if largest == i: stop",
+ "    swap A[i], A[largest];  recurse on largest",
+ "  BUILD-MAX-HEAP, then for end = n-1 .. 1: swap A[0], A[end]; size--; MAX-HEAPIFY(A,0)",
+ "  done: A is sorted ascending"];
+
+const $ = id => document.getElementById(id);
+let frames = [], k = 0, timer = null, values = [];
+
+function load(vals) {
+  stop(); values = vals; frames = buildFrames(vals); k = 0; render();
+}
+function stop() { clearInterval(timer); timer = null; $("play").textContent = "▶ Play"; }
+function play() {
+  if (timer) return stop();
+  if (k >= frames.length - 1) k = 0;
+  $("play").textContent = "⏸ Pause";
+  timer = setInterval(() => { if (k < frames.length - 1) { k++; render(); } else stop(); }, 1100 - $("speed").value * 100);
+}
+
+function classFor(i, f) {
+  if (i >= f.heap) return "done";
+  if (f.swap.includes(i)) return "swap";
+  if (f.hl.includes(i)) return "cmp";
+  if (i === f.root) return "root";
+  return "";
+}
+
+function render() {
+  const f = frames[k], n = f.arr.length, W = 900, levels = Math.floor(Math.log2(n)) + 1;
+  const pos = i => { const d = Math.floor(Math.log2(i + 1)), j = i + 1 - (1 << d); return [W * (j + 0.5) / (1 << d), 38 + d * (levels > 1 ? 310 / (levels - 1) : 0)]; };
+  let s = "";
+  for (let i = 1; i < n; i++) { const [x1, y1] = pos(i), [x2, y2] = pos((i - 1) >> 1); s += `<line class="edge" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; }
+  for (let i = 0; i < n; i++) { const [x, y] = pos(i); s += `<g class="n ${classFor(i, f)}"><circle cx="${x}" cy="${y}" r="21"/><text x="${x}" y="${y}">${f.arr[i]}</text><text class="idx" x="${x}" y="${y + 33}">${i}</text></g>`; }
+  $("tree").innerHTML = s;
+  $("array").innerHTML = f.arr.map((v, i) => `<div class="cell ${classFor(i, f)}"><small>${i}</small><b>${v}</b></div>`).join("");
+  $("msg").textContent = f.msg;
+  $("cmpN").textContent = f.cmp; $("swpN").textContent = f.swp; $("hs").textContent = f.heap; $("phase").textContent = f.phase;
+  $("pos").textContent = `step ${k + 1} / ${frames.length}`;
+  $("code").innerHTML = CODE.map((t, i) => i === f.line ? `<span class="hl">${t}</span>` : t).join("\n");
+  $("first").disabled = $("prev").disabled = k === 0;
+  $("next").disabled = $("last").disabled = k === frames.length - 1;
+}
+
+function tryLoad(fn) { try { load(fn()); } catch (e) { alert(e.message); } }
+$("load").onclick = () => tryLoad(() => parseNumbers($("input").value));
+$("random").onclick = () => tryLoad(() => { const v = Array.from({ length: +$("size").value }, () => 1 + Math.floor(Math.random() * 99)); $("input").value = v.join(", "); return v; });
+$("play").onclick = play;
+$("next").onclick = () => { stop(); if (k < frames.length - 1) { k++; render(); } };
+$("prev").onclick = () => { stop(); if (k > 0) { k--; render(); } };
+$("first").onclick = () => { stop(); k = 0; render(); };
+$("last").onclick = () => { stop(); k = frames.length - 1; render(); };
+$("speed").oninput = () => { if (timer) { stop(); play(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") $("next").click();
+  if (e.key === "ArrowLeft") $("prev").click();
+  if (e.key === " ") { e.preventDefault(); play(); }
+});
+load(parseNumbers($("input").value));
+</script>
+</body>
+</html>
